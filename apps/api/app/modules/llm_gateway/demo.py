@@ -23,9 +23,9 @@ _EQUATION_EXAMPLES = [
     ("5x + 1 = 31", "iki taraftan 1 çıkarırız: 5x = 30", "iki tarafı 5'e böleriz: x = 6", 6),
 ]
 _ARITHMETIC_EXAMPLES = [
-    ("2 + 3 × 4", "önce çarpma yapılır: 3 × 4 = 12", "sonra toplama: 2 + 12 = 14", 14),
-    ("20 - 6 : 2", "önce bölme yapılır: 6 : 2 = 3", "sonra çıkarma: 20 - 3 = 17", 17),
-    ("(5 + 3) × 2", "önce parantez: 5 + 3 = 8", "sonra çarpma: 8 × 2 = 16", 16),
+    ("2 + 3 × 4", "çarpmayı yaparız: 3 × 4 = 12", "toplarız: 2 + 12 = 14", 14),
+    ("20 - 6 : 2", "bölmeyi yaparız: 6 : 2 = 3", "çıkarırız: 20 - 3 = 17", 17),
+    ("(5 + 3) × 2", "parantezi hesaplarız: 5 + 3 = 8", "çarparız: 8 × 2 = 16", 16),
 ]
 
 
