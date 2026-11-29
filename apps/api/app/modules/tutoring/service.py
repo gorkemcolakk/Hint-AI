@@ -277,6 +277,9 @@ async def _give_hint(
                 if safe.ok:
                     text = candidate
                     break
+            else:
+                # Hiçbir aday kontrolden geçmediyse kontrolsüz metin gönderilmez.
+                text = ladder.SAFE_FALLBACK_HINT
         if level >= ladder.max_level_for(problem.status) and problem.status != "verified":
             text = f"{text} {ladder.UNVERIFIED_NOTE}"
 

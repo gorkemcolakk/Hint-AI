@@ -58,7 +58,8 @@ async def register(data: schemas.RegisterRequest, request: Request, db: Db) -> d
 async def login(data: schemas.LoginRequest, request: Request, db: Db) -> schemas.TokenResponse:
     ip = client_ip(request)
     await rate_limiter.check(f"login-ip:{ip}", limit=20, window_seconds=60)
-    await rate_limiter.check(f"login:{ip}:{data.email.lower()}", limit=10, window_seconds=60)
+    # Hesap başına sınır IP'den bağımsızdır: dağıtık denemeler de tek hesapta durur.
+    await rate_limiter.check(f"login-email:{data.email.lower()}", limit=10, window_seconds=60)
     user = await authenticate_user(db, data.email, data.password)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-posta veya parola hatalı")
@@ -86,6 +87,7 @@ async def child_pair(
     data: schemas.ChildPairRequest, request: Request, db: Db
 ) -> schemas.ChildTokenResponse:
     await rate_limiter.check(f"pair:{client_ip(request)}", limit=15, window_seconds=60)
+    await rate_limiter.check(f"pair-child:{data.child_id}", limit=10, window_seconds=60)
     child = await redeem_pairing_code(db, data.child_id, data.code)
     access = create_access_token(str(child.id), "child", settings.child_token_ttl_minutes)
     return schemas.ChildTokenResponse(access_token=access)

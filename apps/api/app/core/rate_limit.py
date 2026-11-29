@@ -50,9 +50,10 @@ class SlidingWindowLimiter:
                 client = Redis.from_url(settings.redis_url, socket_connect_timeout=0.3)
                 try:
                     redis_key = f"hint:rl:{key}"
+                    # Önce süreli anahtar açılır; böylece INCR sonrası EXPIRE kaybolup
+                    # sayaç sonsuza kadar kalmaz.
+                    await client.set(redis_key, 0, ex=window_seconds, nx=True)
                     current = int(await client.incr(redis_key))
-                    if current == 1:
-                        await client.expire(redis_key, window_seconds)
                     return current <= limit
                 finally:
                     await client.aclose()
@@ -66,7 +67,10 @@ rate_limiter = SlidingWindowLimiter()
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or "unknown"
+    """Bağlantının gerçek adresi.
+
+    X-Forwarded-For istemci tarafından serbestçe yazılabildiği için doğrudan okunmaz; aksi
+    halde her istekte başlığı değiştirerek sınır aşılabilir. Ters vekil arkasında uvicorn
+    --proxy-headers ve --forwarded-allow-ips ile yalnızca güvenilen vekilin başlığı kullanılır.
+    """
     return request.client.host if request.client else "unknown"

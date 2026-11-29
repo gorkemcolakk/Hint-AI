@@ -94,6 +94,11 @@ WORKED_L4_CANDIDATES: dict[ProblemKind, tuple[str, str]] = {
     ),
 }
 
+# Sayı, işlem ve konu içermez; aday ipuçlarının hiçbiri sızıntı kontrolünü geçemezse kullanılır.
+SAFE_FALLBACK_HINT = (
+    "Soruyu bir kez daha yavaşça oku ve sorulanı kendi cümlelerinle söyle. "
+    "Elindeki bilgilerden hangisiyle başlayabileceğini düşün."
+)
 UNVERIFIED_NOTE = "Bu soruda ben de tam emin değilim; öğretmenine de danışabilirsin."
 
 # Sözel soru ayrımı için sayılmayan soru kelimeleri.
