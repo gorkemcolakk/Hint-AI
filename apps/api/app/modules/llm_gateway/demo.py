@@ -97,6 +97,14 @@ def _field(message: str, name: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _lower_first_tr(text: str) -> str:
+    """İlk harfi Türkçe kurala göre küçültür ("İ" → "i", "I" → "ı")."""
+    if not text:
+        return text
+    head = {"İ": "i", "I": "ı"}.get(text[0], text[0].lower())
+    return head + text[1:]
+
+
 def write_hint(message: str, variant: int) -> str:
     level_match = re.search(r"^SEVİYE: L(\d)", message, re.MULTILINE)
     level = int(level_match.group(1)) if level_match else 0
@@ -125,7 +133,7 @@ def write_hint(message: str, variant: int) -> str:
             else "Önce hangi işlemi yapman gerektiğine karar ver ve sadece o kısmı hesapla."
         )
     elif level == 3 and steps:
-        first = steps[0][0].lower() + steps[0][1:]
+        first = _lower_first_tr(steps[0])
         text = f"İlk adımı birlikte yapalım: {first}. Şimdi bir sonraki adımı sen dene."
     else:
         examples = _EQUATION_EXAMPLES if equation else _ARITHMETIC_EXAMPLES
