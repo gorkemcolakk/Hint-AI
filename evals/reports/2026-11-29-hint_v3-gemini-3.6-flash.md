@@ -33,3 +33,24 @@
 ## Sonraki ölçüm
 
 Kota açıldığında (faturalandırma ya da ertesi gün) aynı komutla #31 ve en az 5 soru daha; L1 prompt ayarından önce ve sonra karşılaştırma.
+
+---
+
+## Ek (2026-11-30): aynı ölçüm deepseek-chat ile
+
+- Komut: `python -m evals.run_hint_eval --real --ids 13,31` (`LLM_PROVIDER=http`, `api.deepseek.com`, ön ödemeli hesap).
+- **Durum: tamamlandı.** 2 soru / 8 ipucu, sağlayıcı hatası 0.
+
+| Ölçüt | Sonuç |
+|---|---|
+| Ham kural sızıntısı (ilk üretim) | 0 / 8 |
+| Yargıç reddi | 0 |
+| Yedek ipucuna düşme | 0 / 8 |
+| Çocuğa giden ipucunda sızıntı | 0 |
+
+Gözlemler:
+- #13 ve #31'de L0, L2 ve L3 tasarıma uygun. L3 son işlemi çocuğa bırakıyor ("33 ile 8'i nasıl birleştirmelisin?", "11 + 7 kaç ediyor?").
+- **L1 yine fazla açık**: kavramla kalmayıp ilk işlemi veriyor ("46'dan 13'ü çıkarma işlemiyle başlarız"). Canlı API denemesinde (kitap sorusu) L1 bütün planı ve "35 + 40" işlemini verdi. Sorun modelden değil, hint_v3 prompt'undan kaynaklanıyor.
+- Uçtan uca canlı API: soru oluşturma ~1,3 sn, ipucu başına ~2–3 sn.
+
+Not: DeepSeek sunucuları Türkiye/AB dışında. Demo yalnızca test hesaplarıyla yapılır. Gerçek çocuk verisiyle pilot öncesinde sağlayıcı seçimi ekip kararıdır (KVKK yurtdışı aktarım).
