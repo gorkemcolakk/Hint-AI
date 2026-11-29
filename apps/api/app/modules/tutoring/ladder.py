@@ -180,7 +180,7 @@ def build_hint_request(
     student_message: str | None,
     frustrated: bool,
 ) -> str:
-    """İpucu modeline giden kullanıcı mesajı (hint_v3 prompt'unun beklediği biçim)."""
+    """İpucu modeline giden kullanıcı mesajı (hint_v4 prompt'unun beklediği biçim)."""
     lines = [
         f"SORU: {problem_text}",
         "GİZLİ ÇÖZÜM ADIMLARI:",
