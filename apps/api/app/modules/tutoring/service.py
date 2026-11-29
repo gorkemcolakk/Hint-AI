@@ -33,7 +33,7 @@ from app.modules.tutoring.leak import check_hint
 from app.modules.tutoring.models import Attempt, Hint
 from app.prompts import load_prompt
 
-HINT_PROMPT = "hint_v3"
+HINT_PROMPT = "hint_v4"
 HINT_MAX_TOKENS = 2048
 MAX_HINT_GENERATIONS = 3
 # Her yargıç reddi 2 çağrıya mal olur (ipucu + yargıç); kotayı korumak için sınırlı.
