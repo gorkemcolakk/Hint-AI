@@ -364,15 +364,10 @@ async def submit_attempt(
     if is_correct:
         problem.state = "solved"
         problem.solved_at = datetime.now(UTC)
-        hints_used = len(await list_hints(db, problem.id))
         await db.commit()
         await db.refresh(attempt)
-        feedback = (
-            "Harika! Hiç ipucu almadan kendin çözdün."
-            if hints_used == 0
-            else f"Harika! {hints_used} ipucuyla kendin çözdün."
-        )
-        return AttemptOutcome(attempt, True, feedback, None)
+        # Kaç ipucu kullanıldığını istemci kutlama kartının alt satırında gösterir.
+        return AttemptOutcome(attempt, True, "Harika! Doğru cevabı kendin buldun.", None)
 
     await db.commit()
     await db.refresh(attempt)
@@ -388,7 +383,7 @@ async def submit_attempt(
             None,
         )
 
-    feedback = "Henüz tam değil, bir de şuna bakalım."
+    feedback = "Henüz tam değil. Adımlarını bir kez daha kontrol et."
     if problem.status != "verified":
         feedback = f"{feedback} {ladder.UNVERIFIED_NOTE}"
     hint: Hint | None = None

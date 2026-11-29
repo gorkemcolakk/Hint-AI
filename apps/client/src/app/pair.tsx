@@ -12,6 +12,7 @@ import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { parsePairingInput } from '@/features/children/pairing-input';
+import { upperTr } from '@/constants/text';
 
 export default function PairScreen() {
   const { child, code } = useLocalSearchParams<{ child?: string; code?: string }>();
@@ -53,7 +54,7 @@ export default function PairScreen() {
       {hasValidUrlParams && urlChildId && urlCode ? (
         <>
           <View style={styles.readyCard}>
-            <Text style={styles.readyLabel}>Eşleştirme kodu hazır</Text>
+            <Text style={styles.readyLabel}>{upperTr('Eşleştirme kodu hazır')}</Text>
             <Text style={styles.readyCode}>{urlCode}</Text>
             <Text style={styles.note}>
               Onayladığında bu cihazda çocuk ekranı açılır; şifre ya da e-posta gerekmez.
@@ -135,7 +136,6 @@ const styles = StyleSheet.create({
   readyLabel: {
     fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
     color: Colors.child,
   },
   readyCode: {

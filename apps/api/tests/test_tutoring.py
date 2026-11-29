@@ -233,7 +233,7 @@ async def test_attempts_wrong_twice_escalates_then_correct_solves(
         "can_request_next": False,
         "safety": None,
     }
-    assert "1 ipucuyla" in solved.json()["feedback"]
+    assert solved.json()["feedback"].startswith("Harika")
 
     again = await client.post(f"/v1/problems/{problem_id}/hints", json={}, headers=headers)
     assert again.status_code == 409

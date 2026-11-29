@@ -23,6 +23,7 @@ import {
 } from '@/features/tutoring/reading-preferences';
 import { requestHintWithStream } from '@/features/tutoring/stream-hint';
 import { useChildTheme } from '@/features/tutoring/use-child-theme';
+import { upperTr } from '@/constants/text';
 
 type Feedback = { tone: 'success' | 'info'; text: string };
 
@@ -192,7 +193,7 @@ export default function ProblemScreen() {
 
       <View style={[styles.questionCard, { backgroundColor: theme.accentSoft }]}>
         <Text style={[styles.label, { color: theme.accent }]}>
-          {data.topic ? `Sorun · ${data.topic}` : 'Sorun'}
+          {upperTr(data.topic ? `Sorun · ${data.topic}` : 'Sorun')}
         </Text>
         <MathText
           comfortableReading={ui.comfortableReading}
@@ -441,7 +442,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   question: {

@@ -5,6 +5,7 @@ import { MathText } from '@/components/math-text';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { ChildTheme } from '@/features/tutoring/ladder';
 import { submitHintFeedback } from '@/features/tutoring/stream-hint';
+import { upperTr } from '@/constants/text';
 
 type Props = {
   id?: string;
@@ -53,7 +54,7 @@ export function HintCard({
       ]}>
       <Text style={[styles.badge, { color: theme.accent }]}>
         {theme.emoji && latest ? '💡 ' : ''}
-        {levelName}
+        {upperTr(levelName)}
         {streaming ? ' · yazılıyor…' : ''}
       </Text>
       <MathText
@@ -125,7 +126,6 @@ const styles = StyleSheet.create({
   badge: {
     fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   text: {

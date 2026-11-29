@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { ErrorMessage } from '@/components/error-message';
 import { Screen } from '@/components/screen';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { upperTr } from '@/constants/text';
 
 export default function WelcomeScreen() {
   return (
@@ -71,7 +72,7 @@ function DevShortcuts() {
 
   return (
     <View style={styles.devBox}>
-      <Text style={styles.devTitle}>Yerel deneme</Text>
+      <Text style={styles.devTitle}>{upperTr('Yerel deneme')}</Text>
       <Button
         label="Demo çocuk olarak gir"
         color={Colors.child}
@@ -173,7 +174,6 @@ const styles = StyleSheet.create({
   devTitle: {
     fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
     color: Colors.textMuted,
   },

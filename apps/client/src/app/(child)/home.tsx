@@ -23,6 +23,7 @@ import {
   useChildUiState,
 } from '@/features/tutoring/reading-preferences';
 import { useChildProfile } from '@/features/tutoring/use-child-theme';
+import { upperTr } from '@/constants/text';
 
 const SAMPLE_QUESTIONS = [
   { label: 'Denklem', text: '3x + 5 = 20 ise x kaçtır?' },
@@ -170,9 +171,11 @@ export default function ChildHomeScreen() {
                 pressed && styles.pressed,
               ]}>
               <Text style={[styles.recentLabel, { color: theme.accent }]}>
-                {ui.recentProblem.topic
-                  ? `Kaldığın yerden devam et · ${ui.recentProblem.topic}`
-                  : 'Kaldığın yerden devam et'}
+                {upperTr(
+                  ui.recentProblem.topic
+                    ? `Kaldığın yerden devam et · ${ui.recentProblem.topic}`
+                    : 'Kaldığın yerden devam et',
+                )}
               </Text>
               <Text style={styles.recentPreview} numberOfLines={2}>
                 {ui.recentProblem.preview}
@@ -347,7 +350,6 @@ const styles = StyleSheet.create({
   recentLabel: {
     fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   recentPreview: {
