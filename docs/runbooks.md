@@ -56,3 +56,20 @@
 ### KVKK Taşıma ve Silme Talepleri
 - **Veri dışa aktarma:** Ebeveyn panelinden veya `GET /v1/children/{child_id}/export` ucuyla JSON olarak indirilir (`summary_only` gizlilik düzeyi korunur, gizli çözümler ve gizli moderasyon kategorileri dahil edilmez).
 - **Profil ve veri silme:** Ebeveyn panelinden çift onayla veya `DELETE /v1/children/{child_id}` ucuyla çalıştırılır. `child_profiles` silindiğinde `consents`, `pairing_codes`, `problems`, `hints`, `attempts`, `moderation_events` ve `enrollments` kayıtları `ON DELETE CASCADE` ile kalıcı olarak silinir; `llm_calls.child_id` alanı `SET NULL` yapılarak kişisel bağ koparılır.
+
+## Demo günü (canlı sunum)
+
+PowerShell, repo kökünden:
+
+1. Docker Desktop'ı aç, sonra `docker compose up -d db redis`.
+2. API (ayrı pencere):
+   ```powershell
+   cd apps\api
+   $env:HINT_DATABASE_URL='postgresql://hint:hint@localhost:5432/hint'; $env:HINT_ASYNC_DATABASE_URL='postgresql+asyncpg://hint:hint@localhost:5432/hint'; $env:HINT_REDIS_URL='redis://localhost:6379/0'; $env:HINT_DEV_SHORTCUTS='true'; $env:HINT_ENVIRONMENT='local'
+   .venv\Scripts\python -m uvicorn app.main:app --port 8000
+   ```
+3. Web istemci (ayrı pencere): `cd apps\client; npm run web` → http://localhost:8081
+4. Sunumdan önce: DeepSeek bakiyesini kontrol et ve bir soruyu baştan sona dene.
+5. İnternet veya model çökerse: `apps/api/.env` içinde `LLM_PROVIDER=demo` yap ve API'yi yeniden başlat (kurallı yedek mod, kota harcamaz). Son çare: önceden kaydedilmiş video.
+
+Not: Web'de sayfa yenilenince oturum kapanır (token yalnızca bellekte); demo sırasında sayfayı yenileme.
