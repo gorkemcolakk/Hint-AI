@@ -29,11 +29,11 @@ from app.modules.safety.models import record_event
 from app.modules.safety.output import check_output
 from app.modules.tutoring import ladder
 from app.modules.tutoring.judge import judge_hint
-from app.modules.tutoring.leak import check_hint
+from app.modules.tutoring.leak import check_hint, classify_student_numbers
 from app.modules.tutoring.models import Attempt, Hint
 from app.prompts import load_prompt
 
-HINT_PROMPT = "hint_v4"
+HINT_PROMPT = "hint_v5"
 HINT_MAX_TOKENS = 2048
 MAX_HINT_GENERATIONS = 3
 # Her yargıç reddi 2 çağrıya mal olur (ipucu + yargıç); kotayı korumak için sınırlı.
@@ -109,8 +109,21 @@ async def _generate_hint_text(
     student_message: str | None,
     frustrated: bool,
     gateway: LLMGatewayService,
+    student_answer: str | None = None,
 ) -> tuple[str | None, dict[str, object], uuid.UUID | None]:
     """Sızıntı kontrolünü geçen bir model ipucu üretmeye çalışır; olmazsa metin None döner."""
+    # Model öğrencinin sayısının doğru olup olmadığını tahmin etmesin (yanlışı övmesin).
+    written = " ".join(part for part in (student_message, student_answer) if part)
+    student_numbers = (
+        classify_student_numbers(
+            written,
+            answer=answer_key(problem, solution),
+            steps=solution.steps,
+            problem_text=problem.masked_text,
+        )
+        if written
+        else []
+    )
     request = ladder.build_hint_request(
         problem_text=problem.masked_text,
         steps=solution.steps,
@@ -120,6 +133,8 @@ async def _generate_hint_text(
         previous_hints=previous,
         student_message=student_message,
         frustrated=frustrated,
+        student_answer=student_answer,
+        student_numbers=student_numbers,
     )
     reasons: list[str] = []
     judge_log: list[dict[str, object]] = []
@@ -218,6 +233,7 @@ async def _give_hint(
     problem: Problem,
     student_message: str | None,
     gateway: LLMGatewayService,
+    student_answer: str | None = None,
 ) -> Hint:
     solution = await load_solution(db, problem)
     raw_frustrated = ladder.is_frustrated(student_message)
@@ -249,6 +265,7 @@ async def _give_hint(
             student_message=masked_message,
             frustrated=show_support,
             gateway=gateway,
+            student_answer=student_answer,
         )
 
     source = "llm"
@@ -383,6 +400,19 @@ async def submit_attempt(
             None,
         )
 
+    kinds = {
+        kind
+        for _, kind in classify_student_numbers(
+            masked,
+            answer=answer_key(problem, solution),
+            steps=solution.steps,
+            problem_text=problem.masked_text,
+        )
+    }
+    if kinds == {"intermediate"}:
+        # Ara adımı doğru bulan öğrenciye "yanlış" denmez; ipucu da yükseltilmez.
+        return AttemptOutcome(attempt, False, ladder.INTERMEDIATE_FEEDBACK, None)
+
     feedback = "Henüz tam değil. Adımlarını bir kez daha kontrol et."
     if problem.status != "verified":
         feedback = f"{feedback} {ladder.UNVERIFIED_NOTE}"
@@ -394,7 +424,12 @@ async def submit_attempt(
         current = problem.current_hint_level
         if current is None or current < ladder.max_level_for(problem.status):
             hint = await _give_hint(
-                db, child=child, problem=problem, student_message=None, gateway=gateway
+                db,
+                child=child,
+                problem=problem,
+                student_message=None,
+                gateway=gateway,
+                student_answer=masked,
             )
             feedback = "Henüz tam değil. Sana yeni bir ipucu hazırladım."
     return AttemptOutcome(attempt, False, feedback, hint)
