@@ -16,7 +16,7 @@ sözcükleri ek almış halleriyle yakalanmaz; dolaylı anlatımlar ("ikinin iki
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 import sympy
 
@@ -150,6 +150,36 @@ def intermediate_values(steps: Sequence[str]) -> list[Any]:
             if value is not None:
                 values.append(value)
     return values
+
+
+StudentNumberKind = Literal["final", "intermediate", "wrong"]
+
+
+def classify_student_numbers(
+    text: str, *, answer: str, steps: Sequence[str], problem_text: str
+) -> list[tuple[str, StudentNumberKind]]:
+    """Öğrencinin yazdığı sayıları nihai cevap ve ara sonuçlarla karşılaştırır.
+
+    Soruda zaten geçen sayılar (ör. "46'dan 13'ü çıkardım") değerlendirilmez. Sonuç yalnızca
+    ipucu modeline bağlam olarak verilir; model öğrencinin sonucunu tahmin etmek zorunda kalmaz.
+    """
+    try:
+        answers = parse_answers(answer)
+    except Exception:
+        answers = []
+    problem_numbers = [value for value, _, _ in _numbers_with_spans(_turkish_lower(problem_text))]
+    intermediates = intermediate_values(steps)
+    found: dict[str, StudentNumberKind] = {}
+    for value, _, _ in _numbers_with_spans(_turkish_lower(text)):
+        if _contains(problem_numbers, value):
+            continue
+        kind: StudentNumberKind = "wrong"
+        if _contains(answers, value):
+            kind = "final"
+        elif _contains(intermediates, value):
+            kind = "intermediate"
+        found.setdefault(str(value), kind)
+    return list(found.items())
 
 
 def check_hint(

@@ -169,6 +169,18 @@ def worked_l4_candidates(kind: ProblemKind, *, support: bool) -> list[str]:
     ]
 
 
+NUMBER_KIND_LABELS = {
+    "final": "nihai cevapla aynı",
+    "intermediate": "doğru bir ara sonuç",
+    "wrong": "yanlış",
+}
+
+INTERMEDIATE_FEEDBACK = (
+    "Bu, ara adımlardan birinin doğru sonucu! Soru senden son sonucu istiyor; "
+    "şimdi bir sonraki adıma geç."
+)
+
+
 def build_hint_request(
     *,
     problem_text: str,
@@ -179,8 +191,10 @@ def build_hint_request(
     previous_hints: Sequence[str],
     student_message: str | None,
     frustrated: bool,
+    student_answer: str | None = None,
+    student_numbers: Sequence[tuple[str, str]] = (),
 ) -> str:
-    """İpucu modeline giden kullanıcı mesajı (hint_v4 prompt'unun beklediği biçim)."""
+    """İpucu modeline giden kullanıcı mesajı (hint_v5 prompt'unun beklediği biçim)."""
     lines = [
         f"SORU: {problem_text}",
         "GİZLİ ÇÖZÜM ADIMLARI:",
@@ -195,6 +209,11 @@ def build_hint_request(
         lines.append("- (yok)")
     if student_message:
         lines.append(f"ÖĞRENCİNİN MESAJI: {student_message}")
+    if student_answer:
+        lines.append(f"ÖĞRENCİNİN SON CEVAP DENEMESİ: {student_answer}")
+    if student_numbers:
+        lines.append("ÖĞRENCİNİN YAZDIĞI SAYILAR (sistem kontrol etti):")
+        lines += [f"- {value}: {NUMBER_KIND_LABELS[kind]}" for value, kind in student_numbers]
     if frustrated:
         lines.append("NOT: Öğrenci zorlandığını söyledi; önce kısa bir destek cümlesi yaz.")
     return "\n".join(lines)
