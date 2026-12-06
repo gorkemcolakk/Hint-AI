@@ -39,6 +39,10 @@ class ProblemResponse(BaseModel):
     status: str
     grade: int | None
     topic: str | None
+    subject: str | None = None
+    answer_type: str | None = Field(
+        default=None, description="number (matematik) · short (kısa cevap) · open (açık uçlu)"
+    )
     notice: str | None = None
     safety: SafetyNotice | None = None
 
@@ -87,5 +91,7 @@ async def submit_problem(
         status=problem.status,
         grade=solution.grade if solution is not None else None,
         topic=solution.topic if solution is not None else None,
+        subject=solution.subject if solution is not None else None,
+        answer_type=solution.answer_type if solution is not None else None,
         notice=screening.notice,
     )

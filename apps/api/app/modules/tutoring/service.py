@@ -28,12 +28,13 @@ from app.modules.problems.verify import answers_match, parse_answers, sympy_answ
 from app.modules.safety.models import record_event
 from app.modules.safety.output import check_output
 from app.modules.tutoring import ladder
+from app.modules.tutoring.grade import grade_answer
 from app.modules.tutoring.judge import judge_hint
 from app.modules.tutoring.leak import check_hint, classify_student_numbers
 from app.modules.tutoring.models import Attempt, Hint
 from app.prompts import load_prompt
 
-HINT_PROMPT = "hint_v5"
+HINT_PROMPT = "hint_v6"
 HINT_MAX_TOKENS = 2048
 MAX_HINT_GENERATIONS = 3
 # Her yargıç reddi 2 çağrıya mal olur (ipucu + yargıç); kotayı korumak için sınırlı.
@@ -121,7 +122,7 @@ async def _generate_hint_text(
             steps=solution.steps,
             problem_text=problem.masked_text,
         )
-        if written
+        if written and solution.answer_type == "number"
         else []
     )
     request = ladder.build_hint_request(
@@ -135,6 +136,8 @@ async def _generate_hint_text(
         frustrated=frustrated,
         student_answer=student_answer,
         student_numbers=student_numbers,
+        answer_type=solution.answer_type,
+        subject=solution.subject,
     )
     reasons: list[str] = []
     judge_log: list[dict[str, object]] = []
@@ -179,6 +182,7 @@ async def _generate_hint_text(
             final_answer=forbidden_answers(problem, solution),
             steps=solution.steps,
             problem_text=problem.masked_text,
+            answer_type=solution.answer_type,
         )
         unsafe = check_output(text)
         if not leak.ok or unsafe:
@@ -207,6 +211,8 @@ async def _generate_hint_text(
             steps=solution.steps,
             level=level,
             hint=text,
+            answer_type=solution.answer_type,
+            subject=solution.subject,
         )
         # Gerekçe yalnızca iç kayıtta tutulur (çocuğa dönmez); prompt'u ayarlamak için gerekli.
         judge_info: dict[str, object] = {
@@ -271,7 +277,11 @@ async def _give_hint(
     source = "llm"
     if text is None:
         source = "fallback"
-        kind = ladder.problem_kind(problem.masked_text, solution.sympy_check if solution else None)
+        kind = ladder.problem_kind(
+            problem.masked_text,
+            solution.sympy_check if solution else None,
+            solution.answer_type if solution else "number",
+        )
         text = ladder.fallback_hint(
             level, topic=solution.topic if solution else None, support=show_support, kind=kind
         )
@@ -290,6 +300,7 @@ async def _give_hint(
                     final_answer=forbidden_answers(problem, solution),
                     steps=solution.steps,
                     problem_text=problem.masked_text,
+                    answer_type=solution.answer_type,
                 )
                 if safe.ok:
                     text = candidate
@@ -297,7 +308,10 @@ async def _give_hint(
             else:
                 # Hiçbir aday kontrolden geçmediyse kontrolsüz metin gönderilmez.
                 text = ladder.SAFE_FALLBACK_HINT
-        if level >= ladder.max_level_for(problem.status) and problem.status != "verified":
+        if level >= ladder.max_level_for(problem.status) and problem.status not in (
+            "verified",
+            "general",
+        ):
             text = f"{text} {ladder.UNVERIFIED_NOTE}"
 
     hint = Hint(
@@ -364,6 +378,8 @@ async def submit_attempt(
     _require_open(problem)
     solution = await load_solution(db, problem)
     masked = str(mask_pii(answer).masked_text)
+    if solution is not None and solution.answer_type != "number":
+        return await _submit_text_attempt(db, child, problem, solution, masked, gateway)
 
     is_correct: bool | None = None
     if solution is not None:
@@ -432,6 +448,70 @@ async def submit_attempt(
                 student_answer=masked,
             )
             feedback = "Henüz tam değil. Sana yeni bir ipucu hazırladım."
+    return AttemptOutcome(attempt, False, feedback, hint)
+
+
+async def _submit_text_attempt(
+    db: AsyncSession,
+    child: ChildProfile,
+    problem: Problem,
+    solution: HiddenSolution,
+    masked: str,
+    gateway: LLMGatewayService,
+) -> AttemptOutcome:
+    """Matematik dışı ders: cevabı kelime eşleşmesi ya da çözücü model değerlendirir."""
+    try:
+        grade = await grade_answer(
+            gateway,
+            db,
+            child_id=child.id,
+            subject=solution.subject,
+            answer_type=solution.answer_type,
+            problem_text=problem.masked_text,
+            final_answer=solution.final_answer,
+            steps=solution.steps,
+            student_answer=masked,
+        )
+    except ConsentRequiredError:
+        raise
+    except LLMError:
+        grade = None
+
+    is_correct = None if grade is None else grade.verdict == "correct"
+    attempt = Attempt(problem_id=problem.id, answer_masked=masked, is_correct=is_correct)
+    db.add(attempt)
+    if grade is None:
+        await db.commit()
+        await db.refresh(attempt)
+        return AttemptOutcome(
+            attempt, False, "Cevabını şu an kontrol edemedim, biraz sonra tekrar dene.", None
+        )
+    if grade.verdict == "correct":
+        problem.state = "solved"
+        problem.solved_at = datetime.now(UTC)
+        await db.commit()
+        await db.refresh(attempt)
+        return AttemptOutcome(attempt, True, grade.feedback, None)
+
+    await db.commit()
+    await db.refresh(attempt)
+    hint: Hint | None = None
+    feedback = grade.feedback
+    if grade.verdict == "wrong" and (
+        await _wrong_attempts_since_last_hint(db, problem)
+        >= ladder.WRONG_ATTEMPTS_BEFORE_ESCALATION
+    ):
+        current = problem.current_hint_level
+        if current is None or current < ladder.max_level_for(problem.status):
+            hint = await _give_hint(
+                db,
+                child=child,
+                problem=problem,
+                student_message=None,
+                gateway=gateway,
+                student_answer=masked,
+            )
+            feedback = f"{feedback} Sana yeni bir ipucu hazırladım."
     return AttemptOutcome(attempt, False, feedback, hint)
 
 

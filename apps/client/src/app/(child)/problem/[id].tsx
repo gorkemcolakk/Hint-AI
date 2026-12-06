@@ -156,7 +156,9 @@ export default function ProblemScreen() {
   const latestIndex = data.hints.length - 1;
   const actionError = hint.error ?? attempt.error;
   const quotaHit = Boolean(actionError && isQuotaError(actionError));
-  const lowConfidence = data.status !== 'verified';
+  // general: matematik dışı ders; cevabı yapay zekâ değerlendirir, "doğrulayamadım" uyarısı gerekmez.
+  const lowConfidence = data.status !== 'verified' && data.status !== 'general';
+  const textAnswer = data.answer_type === 'short' || data.answer_type === 'open';
 
   return (
     <Screen>
@@ -312,13 +314,19 @@ export default function ProblemScreen() {
           <View style={styles.answerCard}>
             <TextField
               label="Cevabın"
-              hint="Sadece sonucu yaz. Örnek: 5, -2 ya da 3/4"
+              hint={
+                data.answer_type === 'open'
+                  ? 'Cevabını kendi cümlelerinle kısaca yaz.'
+                  : textAnswer
+                    ? 'Cevabını kısaca yaz.'
+                    : 'Sadece sonucu yaz. Örnek: 5, -2 ya da 3/4'
+              }
               value={answer}
               onChangeText={(value) => {
                 setAnswer(value);
                 markInteraction();
               }}
-              maxLength={200}
+              maxLength={textAnswer ? 1000 : 200}
               editable={!busy}
               onSubmitEditing={() => answer.trim() && attempt.mutate(answer.trim())}
               returnKeyType="send"

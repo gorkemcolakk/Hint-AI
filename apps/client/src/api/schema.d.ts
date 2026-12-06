@@ -850,6 +850,10 @@ export interface components {
             status: string;
             /** Topic */
             topic: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** Answer Type */
+            answer_type?: string | null;
             /** State */
             state: string;
             /** Current Hint Level */
@@ -906,6 +910,13 @@ export interface components {
             grade: number | null;
             /** Topic */
             topic: string | null;
+            /** Subject */
+            subject?: string | null;
+            /**
+             * Answer Type
+             * @description number (matematik) · short (kısa cevap) · open (açık uçlu)
+             */
+            answer_type?: string | null;
             /** Notice */
             notice?: string | null;
             safety?: components["schemas"]["SafetyNotice"] | null;

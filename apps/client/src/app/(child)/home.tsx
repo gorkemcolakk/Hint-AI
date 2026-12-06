@@ -138,8 +138,8 @@ export default function ChildHomeScreen() {
           <MathText
             comfortableReading={ui.comfortableReading}
             style={[styles.body, { fontSize: 18 * theme.fontScale }]}>
-            Takıldığın matematik sorusunu yaz. Cevabı ben söylemeyeceğim; adım adım ipucu vereceğim,
-            sen bulacaksın.
+            Takıldığın soruyu yaz: matematik, fen, Türkçe, sosyal ya da İngilizce. Cevabı ben
+            söylemeyeceğim; adım adım ipucu vereceğim, sen bulacaksın.
           </MathText>
 
           {showBreak ? (

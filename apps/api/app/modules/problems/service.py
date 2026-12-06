@@ -10,7 +10,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
@@ -22,7 +22,7 @@ from app.modules.problems.models import HiddenSolution, Problem
 from app.modules.problems.verify import VerificationResult, verify_solution
 from app.prompts import load_prompt
 
-SOLVE_PROMPT = "solve_v1"
+SOLVE_PROMPT = "solve_v2"
 MAX_SOLVE_ATTEMPTS = 2
 
 
@@ -31,13 +31,19 @@ class DailyProblemLimitExceededError(Exception):
 
 
 class SolutionPayload(BaseModel):
-    """LLM'in döndürmesi gereken çözüm biçimi (app/prompts/solve_v1.md)."""
+    """LLM'in döndürmesi gereken çözüm biçimi (app/prompts/solve_v2.md)."""
 
     grade: int | None = Field(default=None, ge=1, le=12)
+    subject: str | None = Field(default=None, max_length=40)
+    answer_type: Literal["number", "short", "open"] = "number"
     topic: str | None = Field(default=None, max_length=120)
     steps: list[str] = Field(default_factory=list, max_length=20)
-    final_answer: str = Field(min_length=1, max_length=200)
+    final_answer: str = Field(min_length=1, max_length=600)
     sympy_check: dict[str, Any] | None = None
+
+    @property
+    def is_math(self) -> bool:
+        return self.answer_type == "number"
 
 
 @dataclass(frozen=True)
@@ -77,6 +83,8 @@ async def generate_solution(
     db: AsyncSession | None = None,
 ) -> SolutionOutcome | None:
     """Çözüm üretir ve doğrular. Geçerli JSON hiç gelmezse None döner."""
+    from app.core.config import settings
+
     best: SolutionOutcome | None = None
     for attempt in range(1, MAX_SOLVE_ATTEMPTS + 1):
         result = await gateway.complete(
@@ -86,12 +94,19 @@ async def generate_solution(
             prompt_version=SOLVE_PROMPT,
             child_id=child_id,
             db=db,
+            model_override=settings.llm_solver_model.strip() or None,
             temperature=0.2,
-            max_tokens=2500,
+            # Düşünme modundaki modeller için düşünme token'ları da bu sınırdan düşer.
+            max_tokens=8000,
         )
         payload = parse_solution(result.content)
         if payload is None:
             continue
+        if not payload.is_math:
+            # Sözel derslerde SymPy yok: cevabı yapay zekâ bilir, tekrar üretmek anlamsız.
+            payload.sympy_check = None
+            verification = VerificationResult("unverifiable", f"sözel soru ({payload.subject})")
+            return SolutionOutcome(payload, verification, result.model, attempt)
         verification = verify_solution(payload.sympy_check, payload.final_answer)
         best = SolutionOutcome(payload, verification, result.model, attempt)
         # Yalnızca SymPy ile çelişen çözüm yeniden üretilir; doğrulanamayan soru tekrar sorulmaz.
@@ -103,6 +118,8 @@ async def generate_solution(
 def status_for(outcome: SolutionOutcome | None) -> str:
     if outcome is None:
         return "failed"
+    if not outcome.payload.is_math:
+        return "general"
     return {
         "verified": "verified",
         "mismatch": "low_confidence",
@@ -159,6 +176,8 @@ async def create_problem(
                 steps=outcome.payload.steps,
                 final_answer=outcome.payload.final_answer,
                 sympy_check=outcome.payload.sympy_check,
+                answer_type=outcome.payload.answer_type,
+                subject=outcome.payload.subject,
                 verified=outcome.verification.status == "verified",
                 verification_note=outcome.verification.note,
                 prompt_version=SOLVE_PROMPT,

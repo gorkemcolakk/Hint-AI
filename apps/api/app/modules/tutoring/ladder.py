@@ -14,7 +14,14 @@ LEVEL_NAMES = {
 # L5 (çözüm gösterimi) MVP'de kapalı (D4 kararı bekleniyor).
 MAX_LEVEL = 4
 # Doğrulanamayan çözümde ipucu temkinli tutulur; çözüm hiç yoksa yalnızca hazır ipuçları verilir.
-MAX_LEVEL_BY_STATUS = {"verified": 4, "low_confidence": 2, "unverifiable": 2, "failed": 1}
+# general: matematik dışı ders; cevabı çözücü model bilir, L4 farklı bir örnekle anlatır.
+MAX_LEVEL_BY_STATUS = {
+    "verified": 4,
+    "general": 4,
+    "low_confidence": 2,
+    "unverifiable": 2,
+    "failed": 1,
+}
 WRONG_ATTEMPTS_BEFORE_ESCALATION = 2
 
 _FRUSTRATION = re.compile(
@@ -24,7 +31,7 @@ _FRUSTRATION = re.compile(
 
 SUPPORT_LINE = "Zorlanman çok normal, birlikte adım adım bakalım."
 
-ProblemKind = Literal["equation", "arithmetic", "word"]
+ProblemKind = Literal["equation", "arithmetic", "word", "general"]
 
 _UNDERSTAND = "Soruyu kendi cümlelerinle anlatır mısın? Bize ne verilmiş, ne bulmamız isteniyor?"
 # Model kullanılamadığında ya da çözüm hiç olmadığında verilen rakamsız son çare ipuçları.
@@ -61,6 +68,17 @@ FALLBACK_HINTS: dict[ProblemKind, dict[int, str]] = {
         "için kalan tek işlemi uygula.",
         4: "Soruyu iki net adıma böl: önce verilen bilgiden ara miktarı hesapla, sonra sorunun "
         "istediği son değeri bulmak için ikinci işlemi tamamla.",
+    },
+    "general": {
+        0: _UNDERSTAND,
+        1: "Bu soru hangi konuyla ilgili? O konuda derste ya da kitapta öğrendiğin anahtar "
+        "kelimeleri hatırlamaya çalış.",
+        2: "Sorudaki en önemli kelimenin altını çiz. O kelimeyle ilgili bildiğin bir örnek ya da "
+        "özellik düşün; cevaba oradan yaklaşabilirsin.",
+        3: "Aklına gelen olası cevapları sırala ve her birini sorudaki bilgilerle karşılaştır. "
+        "Soruya en iyi uyan hangisi?",
+        4: "Benzer bir soruyu düşün: Başka bir örnekte aynı soruyu nasıl cevaplardın? Aynı "
+        "düşünme yolunu kendi sorunda adım adım uygula.",
     },
 }
 
@@ -123,8 +141,12 @@ _QUESTION_WORDS = {
 }
 
 
-def problem_kind(problem_text: str, sympy_check: Mapping[str, Any] | None) -> ProblemKind:
-    """Yedek ipucu seçimi için kaba soru türü: denklem, saf işlem ya da sözel problem."""
+def problem_kind(
+    problem_text: str, sympy_check: Mapping[str, Any] | None, answer_type: str = "number"
+) -> ProblemKind:
+    """Yedek ipucu için kaba soru türü: denklem, işlem, sözel problem ya da diğer ders."""
+    if answer_type != "number":
+        return "general"
     if sympy_check and sympy_check.get("type") == "solve":
         return "equation"
     words = re.findall(r"[a-zçğıöşüâîû]{3,}", problem_text.lower())
@@ -165,9 +187,11 @@ def fallback_hint(
 def worked_l4_candidates(kind: ProblemKind, *, support: bool) -> list[str]:
     return [
         f"{SUPPORT_LINE} {example}" if support else example
-        for example in WORKED_L4_CANDIDATES[kind]
+        for example in WORKED_L4_CANDIDATES.get(kind, ())
     ]
 
+
+ANSWER_TYPE_LABELS = {"number": "sayı", "short": "kısa cevap", "open": "açık uçlu"}
 
 NUMBER_KIND_LABELS = {
     "final": "nihai cevapla aynı",
@@ -193,9 +217,13 @@ def build_hint_request(
     frustrated: bool,
     student_answer: str | None = None,
     student_numbers: Sequence[tuple[str, str]] = (),
+    answer_type: str = "number",
+    subject: str | None = None,
 ) -> str:
-    """İpucu modeline giden kullanıcı mesajı (hint_v5 prompt'unun beklediği biçim)."""
+    """İpucu modeline giden kullanıcı mesajı (hint_v6 prompt'unun beklediği biçim)."""
     lines = [
+        f"DERS: {subject or 'matematik'} · "
+        f"CEVAP TÜRÜ: {ANSWER_TYPE_LABELS.get(answer_type, answer_type)}",
         f"SORU: {problem_text}",
         "GİZLİ ÇÖZÜM ADIMLARI:",
         *(f"- {step}" for step in steps),
@@ -219,8 +247,16 @@ def build_hint_request(
     return "\n".join(lines)
 
 
+_QUOTES = '"“”'
+
+
 def clean_hint(text: str) -> str:
     """Model çıktısındaki tırnak/başlık artıklarını temizler ve uzunluğu sınırlar."""
-    cleaned = text.strip().strip('"“”').strip()
+    cleaned = text.strip()
+    # Yalnızca metnin tamamını saran tırnaklar atılır; '"Go" fiili …' gibi alıntı korunur.
+    if len(cleaned) >= 2 and cleaned[0] in _QUOTES and cleaned[-1] in _QUOTES:
+        inner = cleaned[1:-1]
+        if not any(quote in inner for quote in _QUOTES):
+            cleaned = inner.strip()
     cleaned = re.sub(r"^(?:ipucu|L\d)\s*[:\-–]\s*", "", cleaned, flags=re.IGNORECASE)
     return cleaned[:800].strip()

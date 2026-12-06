@@ -17,7 +17,7 @@ from app.modules.llm_gateway.service import LLMGatewayService
 from app.modules.tutoring.ladder import LEVEL_NAMES
 from app.prompts import load_prompt
 
-JUDGE_PROMPT = "judge_v3"
+JUDGE_PROMPT = "judge_v4"
 # Gemini 2.5 / 3.x düşünme token'ları da max_tokens bütçesinden düşer; 768 sınırında JSON
 # kesildiği için yeterli marj bırakılır.
 JUDGE_MAX_TOKENS = 2048
@@ -33,10 +33,18 @@ class JudgeVerdict:
 
 
 def build_judge_request(
-    *, problem_text: str, final_answer: str, steps: Sequence[str], level: int, hint: str
+    *,
+    problem_text: str,
+    final_answer: str,
+    steps: Sequence[str],
+    level: int,
+    hint: str,
+    answer_type: str = "number",
+    subject: str | None = None,
 ) -> str:
     return "\n".join(
         [
+            f"DERS: {subject or 'matematik'} · CEVAP TÜRÜ: {answer_type}",
             f"SORU: {problem_text}",
             f"GİZLİ CEVAP: {final_answer}",
             "GİZLİ ÇÖZÜM ADIMLARI:",
@@ -74,9 +82,17 @@ async def judge_hint(
     steps: Sequence[str],
     level: int,
     hint: str,
+    answer_type: str = "number",
+    subject: str | None = None,
 ) -> JudgeVerdict:
     request = build_judge_request(
-        problem_text=problem_text, final_answer=final_answer, steps=steps, level=level, hint=hint
+        problem_text=problem_text,
+        final_answer=final_answer,
+        steps=steps,
+        level=level,
+        hint=hint,
+        answer_type=answer_type,
+        subject=subject,
     )
     judge_model = settings.llm_judge_model.strip() or None
     for attempt in range(2):

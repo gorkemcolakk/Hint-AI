@@ -152,6 +152,40 @@ def intermediate_values(steps: Sequence[str]) -> list[Any]:
     return values
 
 
+_WORD = re.compile(rf"[{_LETTERS}âîû]+")
+_TERM_STOPWORDS = {"bir", "ile", "için", "olan", "gibi", "daha", "çok", "the", "and", "of"}
+# Türkçe ekleri tolere etmek için cevap kelimesinin ilk 5 harfi kök sayılır ("ankara'ya").
+_STEM_LENGTH = 5
+
+
+def _stem(word: str) -> str:
+    return word[:_STEM_LENGTH]
+
+
+def answer_terms(answer: str, problem_text: str) -> list[str]:
+    """Kısa sözel cevabın ipucunda geçmemesi gereken kelime kökleri (soruda geçenler hariç)."""
+    problem_words = _WORD.findall(_turkish_lower(problem_text))
+    terms: list[str] = []
+    for word in _WORD.findall(_turkish_lower(answer)):
+        if len(word) < 3 or word in _TERM_STOPWORDS:
+            continue
+        stem = _stem(word)
+        if any(found.startswith(stem) for found in problem_words):
+            continue
+        if stem not in terms:
+            terms.append(stem)
+    return terms
+
+
+def _text_answer_leaks(hint: str, answer: str, problem_text: str) -> list[str]:
+    hint_words = _WORD.findall(_turkish_lower(hint))
+    return [
+        f"answer_term:{term}"
+        for term in answer_terms(answer, problem_text)
+        if any(word.startswith(term) for word in hint_words)
+    ]
+
+
 StudentNumberKind = Literal["final", "intermediate", "wrong"]
 
 
@@ -189,8 +223,18 @@ def check_hint(
     final_answer: str,
     steps: Sequence[str],
     problem_text: str,
+    answer_type: str = "number",
 ) -> LeakResult:
-    """İpucunun nihai cevabı (ve L0–L2'de kritik ara değerleri) ele verip vermediğini denetler."""
+    """İpucunun nihai cevabı (ve L0–L2'de kritik ara değerleri) ele verip vermediğini denetler.
+
+    Sözel derslerde: kısa cevabın kelimeleri yasaktır; açık uçlu cevapta kural katmanı
+    anlamı ölçemez, sızıntıyı LLM yargıç denetler.
+    """
+    if answer_type == "short":
+        term_leaks = _text_answer_leaks(hint, final_answer, problem_text)
+        return LeakResult(not term_leaks, term_leaks)
+    if answer_type == "open":
+        return LeakResult(True, [])
     try:
         answers = parse_answers(final_answer)
     except Exception:
