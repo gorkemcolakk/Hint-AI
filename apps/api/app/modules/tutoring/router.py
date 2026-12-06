@@ -43,6 +43,8 @@ class ProblemDetail(BaseModel):
     text: str = Field(description="Sorunun PII maskelenmiş hali")
     status: str
     topic: str | None
+    subject: str | None = None
+    answer_type: str | None = None
     state: str
     current_hint_level: int | None
     max_hint_level: int
@@ -65,7 +67,7 @@ class HintResponse(BaseModel):
 
 
 class AttemptRequest(BaseModel):
-    answer: str = Field(min_length=1, max_length=200)
+    answer: str = Field(min_length=1, max_length=1000)
 
 
 class AttemptResponse(BaseModel):
@@ -138,6 +140,8 @@ async def get_problem(problem_id: uuid.UUID, child: Child, db: Db) -> ProblemDet
         text=problem.masked_text,
         status=problem.status,
         topic=solution.topic if solution else None,
+        subject=solution.subject if solution else None,
+        answer_type=solution.answer_type if solution else None,
         state=problem.state,
         current_hint_level=problem.current_hint_level,
         max_hint_level=ladder.max_level_for(problem.status),

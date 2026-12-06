@@ -22,7 +22,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.auth_consent.models import Base
 
-PROBLEM_STATUSES = ("verified", "low_confidence", "unverifiable", "failed")
+# general: matematik dışı soru; cevabı SymPy değil yapay zekâ bilir (doğrulanamaz).
+PROBLEM_STATUSES = ("verified", "low_confidence", "unverifiable", "failed", "general")
+ANSWER_TYPES = ("number", "short", "open")
 # Öğretim durumu (status'tan ayrı: status çözümün doğrulama durumudur).
 PROBLEM_STATES = ("open", "solved")
 
@@ -39,6 +41,9 @@ class HiddenSolution(Base):
     steps: Mapped[list[str]] = mapped_column(JSONB)
     final_answer: Mapped[str] = mapped_column(Text)
     sympy_check: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    # number: matematik (SymPy) · short: kısa sözel cevap · open: açık uçlu açıklama
+    answer_type: Mapped[str] = mapped_column(String(10), default="number", server_default="number")
+    subject: Mapped[str | None] = mapped_column(String(40))
     verified: Mapped[bool] = mapped_column(Boolean)
     verification_note: Mapped[str | None] = mapped_column(Text)
     prompt_version: Mapped[str] = mapped_column(String(50))
@@ -50,7 +55,7 @@ class Problem(Base):
     __tablename__ = "problems"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('verified','low_confidence','unverifiable','failed')",
+            "status IN ('verified','low_confidence','unverifiable','failed','general')",
             name="ck_problems_status",
         ),
         CheckConstraint("state IN ('open','solved')", name="ck_problems_state"),

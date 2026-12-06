@@ -41,6 +41,13 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("LLM_JUDGE_MODEL", "HINT_LLM_JUDGE_MODEL", "llm_judge_model"),
     )
+    # Çözücü ve cevap değerlendirici (doğruluk kritik, soru başına bir kez); boşsa llm_model.
+    llm_solver_model: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "LLM_SOLVER_MODEL", "HINT_LLM_SOLVER_MODEL", "llm_solver_model"
+        ),
+    )
     llm_api_key: str = Field(
         default="",
         validation_alias=AliasChoices("LLM_API_KEY", "HINT_LLM_API_KEY", "llm_api_key"),
